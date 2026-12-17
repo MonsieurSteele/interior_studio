@@ -1,8 +1,8 @@
 // Re-finishes surfaces while keeping the photo's light and shadow:
 // new colour (linear) x (pixel luminance / surface mean luminance).
 
-import { hexToRgb, toLin, toSrgb } from './color.js';
-import { getTexture } from './textures.js';
+import { hexToRgb, toLin, toSrgb } from '../shared/color.js';
+import { getTexture } from '../shared/textures.js';
 import { maskBBox } from './mask.js';
 
 /** Homography mapping unit square (0,0),(1,0),(1,1),(0,1) to quad q. Returns 3x3 row-major. */

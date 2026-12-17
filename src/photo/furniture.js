@@ -1,7 +1,7 @@
 // Furniture catalogue. Each item draws itself in a w x h box (origin top-left);
 // it is placed by its bottom-centre point, so it "stands" where you drop it.
 
-import { shade } from './color.js';
+import { shade } from '../shared/color.js';
 
 export const FABRICS = ['#e6dfd3', '#b9b1a4', '#7d8471', '#3f5a63', '#26323f', '#8a4b36', '#c49a5a', '#3a3735', '#8b6178', '#d7aaa0'];
 export const WOODS = ['#d9c2a0', '#c49a6c', '#9a6b43', '#5e3e28', '#2e2622', '#e9e4dc'];

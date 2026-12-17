@@ -1,7 +1,7 @@
 // Region selection: smart select (edge-aware flood fill), polygon fill, brush.
 // Masks are Uint8Array(W*H), 0 = outside, 255 = inside, soft values on edges.
 
-import { rgbToLab, toLin } from './color.js';
+import { rgbToLab, toLin } from '../shared/color.js';
 
 /** Pre-compute per-pixel features from the original photo. */
 export function computeFeatures(img) {

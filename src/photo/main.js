@@ -1,10 +1,10 @@
 import { computeFeatures, smartSelect, polygonMask, combine, stamp, maskBBox } from './mask.js';
 import { composite, defaultCorners } from './render.js';
-import { MATERIALS, textureThumb } from './textures.js';
+import { MATERIALS, textureThumb } from '../shared/textures.js';
 import { FURNITURE, FABRICS, WOODS, ACCENTS, furnitureDef, drawItem, itemSize, furnitureThumb } from './furniture.js';
-import { PAINTS, paintName } from './palette.js';
+import { PAINTS, paintName } from '../shared/palette.js';
 import { drawSampleRoom } from './sample.js';
-import { saveState, loadState } from './store.js';
+import { saveState, loadState } from '../shared/store.js';
 
 const $ = (s) => document.querySelector(s);
 const view = $('#view');

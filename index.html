@@ -4,52 +4,44 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Room Studio</title>
-<meta name="claude:search" content="Room Studio is an interior design visualiser: take or upload a photo of a room, select walls, floors and ceilings, and try paint colours, materials like oak, marble, tile and brick, and furniture such as sofas, rugs, lamps and plants. It keeps the photo's light and shadow, and has a before/after slider, undo and image export. Similar to room-planner and paint-visualiser apps.">
+<meta name="claude:search" content="Room Studio is a 3D interior design editor for room scans: open an iPhone RoomPlan scan (.usdz) or a glTF model, then click walls, floors and furniture to repaint them, change materials such as oak, marble or tile, swap furniture styles, recolour, move, resize or remove pieces, and add new furniture. It shows the room as a cut-away dollhouse, a floor plan or from inside. Similar to room planner and home design apps.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="./studio.css">
 </head>
 <body>
 <header class="top">
   <div class="brand"><span class="logo" aria-hidden="true"></span>Room Studio</div>
   <nav class="actions">
-    <label class="btn primary" for="photo">
-      <svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
-      <span>Scan room</span>
+    <label class="btn primary" for="scan">
+      <svg viewBox="0 0 24 24"><path d="M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3"/><path d="M8 15V10l4-2.5 4 2.5v5l-4 2.5z"/></svg>
+      <span>Open scan</span>
     </label>
-    <input id="photo" type="file" accept="image/*" hidden>
+    <input id="scan" type="file" accept=".usdz,.usd,.usdc,.usda,.glb,.gltf" hidden>
     <button class="btn" id="sample" type="button">Sample room</button>
     <span class="sep"></span>
     <button class="btn icon" id="undo" type="button" title="Undo (Ctrl+Z)" aria-label="Undo"><svg viewBox="0 0 24 24"><path d="M9 7 4 12l5 5M4 12h11a5 5 0 0 1 0 10h-3"/></svg></button>
     <button class="btn icon" id="redo" type="button" title="Redo (Ctrl+Shift+Z)" aria-label="Redo"><svg viewBox="0 0 24 24"><path d="m15 7 5 5-5 5M20 12H9a5 5 0 0 0 0 10h3"/></svg></button>
-    <button class="btn" id="compare" type="button" aria-pressed="false">Before / after</button>
+    <span class="seg" role="group" aria-label="View">
+      <button type="button" data-view="orbit" aria-pressed="true">3D</button>
+      <button type="button" data-view="top" aria-pressed="false">Plan</button>
+      <button type="button" data-view="inside" aria-pressed="false">Inside</button>
+    </span>
     <button class="btn" id="export" type="button">Save image</button>
   </nav>
 </header>
 
 <main class="work">
-  <section class="stage">
-    <div class="tools" role="toolbar" aria-label="Tools">
-      <button class="tool" data-tool="move" title="Move furniture · select surface"><svg viewBox="0 0 24 24"><path d="M5 3l13 8-6 1.5L9 19z"/></svg><span>Select</span></button>
-      <button class="tool" data-tool="wand" title="Smart select"><svg viewBox="0 0 24 24"><path d="M4 20 15 9M14 4v3M19 9h-3M17.5 5.5l-2 2M10 5.5l1.2 1.2M18.5 13l-1.2-1.2"/></svg><span>Smart</span></button>
-      <button class="tool" data-tool="poly" title="Outline by corners"><svg viewBox="0 0 24 24"><path d="M5 6l13-2 2 13-14 3z"/><circle cx="5" cy="6" r="1.6"/><circle cx="18" cy="4" r="1.6"/><circle cx="20" cy="17" r="1.6"/><circle cx="6" cy="20" r="1.6"/></svg><span>Outline</span></button>
-      <button class="tool" data-tool="brush" title="Brush in"><svg viewBox="0 0 24 24"><path d="M14 4l6 6-8 8H6v-6z"/><path d="M4 20h4"/></svg><span>Brush</span></button>
-      <button class="tool" data-tool="erase" title="Erase from surface"><svg viewBox="0 0 24 24"><path d="M8 20h12M5 15l8-8 5 5-6 6H8z"/></svg><span>Erase</span></button>
-    </div>
-    <div class="canvas-wrap" id="wrap">
-      <canvas id="view" width="1400" height="934"></canvas>
-      <div class="busy" id="busy" hidden>Reading the room…</div>
-    </div>
-    <div class="options" id="options"></div>
-    <p class="hint" id="hint"></p>
+  <section class="viewport" id="viewport">
+    <div class="busy" id="busy" hidden>Opening scan…</div>
+    <p class="hint" id="hint">Click a wall, the floor or a piece of furniture to change it. Drag to orbit, scroll to zoom.</p>
+    <label class="cut"><input type="checkbox" id="cutaway" checked> Cut away near walls</label>
   </section>
 
   <aside class="panel">
     <div class="tabs" role="tablist">
-      <button role="tab" data-tab="surfaces">Surfaces</button>
-      <button role="tab" data-tab="paint">Paint</button>
-      <button role="tab" data-tab="materials">Materials</button>
-      <button role="tab" data-tab="furniture">Furniture</button>
+      <button role="tab" data-tab="edit" aria-selected="true">Edit</button>
+      <button role="tab" data-tab="add" aria-selected="false">Add furniture</button>
     </div>
     <div class="tabbody" id="tabbody"></div>
   </aside>
@@ -58,12 +50,12 @@
 <dialog id="dlg">
   <form method="dialog">
     <h2>Your design</h2>
-    <img id="dlgimg" alt="Exported room design">
+    <img id="dlgimg" alt="Snapshot of the room design">
     <p class="small">Right-click or long-press the image to save it, or use Download.</p>
     <div class="row end"><a class="btn" id="dlglink" download="room-design.png">Download</a><button class="btn primary">Done</button></div>
   </form>
 </dialog>
 
-<script type="module" src="src/main.js"></script>
+<script type="module" src="./src/studio/main.js"></script>
 </body>
 </html>
