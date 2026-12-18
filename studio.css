@@ -93,6 +93,7 @@ button { cursor: pointer; }
 .tile img, .tile canvas { width: 100%; aspect-ratio: 1; border-radius: 8px; display: block; object-fit: cover; background: light-dark(#fff, #2c2a27); }
 .dots { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .dot { width: 30px; height: 30px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, 0.12); padding: 0; }
+.dot.orig { background: conic-gradient(#3a2a22 0 25%, #b07d4b 0 50%, #1d1d1d 0 75%, #c96f4a 0); }
 .dot[aria-pressed=true] { outline: 2px solid var(--accent); outline-offset: 2px; }
 .dots input[type=color] { width: 32px; height: 32px; border: 0; padding: 0; background: none; }
 .scope { display: flex; gap: 6px; }

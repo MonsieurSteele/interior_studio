@@ -3,6 +3,7 @@
 
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { MODELS, modelFor, loadModel, modelReady, modelInstance } from './models.js';
 
 export const CATEGORY_NAMES = {
   sofa: 'Sofa', chair: 'Chair', table: 'Table', bed: 'Bed', storage: 'Storage', television: 'TV',
@@ -11,6 +12,7 @@ export const CATEGORY_NAMES = {
   bathtub: 'Bathtub', fireplace: 'Fireplace', stairs: 'Stairs', object: 'Object',
 };
 
+// Simple shapes you can recolour freely. Real models (models.js) are added below.
 export const STYLES = {
   sofa: [['soft', 'Soft modern'], ['block', 'Low block']],
   chair: [['armchair', 'Armchair'], ['dining', 'Dining chair']],
@@ -22,10 +24,17 @@ export const STYLES = {
   plant: [['leafy', 'Leafy plant']],
   lamp: [['floor', 'Floor lamp']],
 };
+for (const [key, m] of Object.entries(MODELS)) {
+  const [cat, style] = key.split(':');
+  STYLES[cat].push([style, m.name]);
+}
 export const stylesFor = (cat) => STYLES[cat] || [['block', 'Simple']];
+export const isModel = (it) => !!modelFor(it);
 
 /** What the main / accent / wood colours mean for each category (for labels). */
 export function colorRoles(cat, style) {
+  const m = MODELS[`${cat}:${style}`];
+  if (m) return Object.fromEntries(Object.entries(m.tint || {}).map(([role, t]) => [role, t.label]));
   switch (cat) {
     case 'sofa': case 'chair':
       return style === 'dining' ? { main: 'Frame', accent: 'Seat' } : { main: 'Fabric', accent: 'Cushions', wood: 'Legs' };
@@ -39,18 +48,41 @@ export function colorRoles(cat, style) {
   }
 }
 
+/** The style a scanned piece starts with, guessed from its size. Real models where one fits. */
 export function defaultStyle(cat, [w, h, d]) {
-  if (cat === 'chair') return w < 0.6 && h > 0.7 ? 'dining' : 'armchair';
+  if (cat === 'chair') return w < 0.6 && h > 0.7 ? 'tufted' : 'lounge';
   if (cat === 'table') {
-    if (h < 0.55) return Math.max(w, d) < 0.6 ? 'side' : 'coffee';
+    if (h < 0.55) return Math.max(w, d) < 0.6 ? 'oakside' : Math.abs(w - d) < 0.2 ? 'marble' : 'stone';
     if (Math.abs(w - d) < 0.15 && w < 1.3) return 'round';
     return w < 1.5 && d < 0.8 ? 'desk' : 'dining';
   }
-  if (cat === 'storage') return h > 1.5 ? (d < 0.45 ? 'bookshelf' : 'wardrobe') : 'sideboard';
+  if (cat === 'storage') {
+    if (h > 1.5) return d < 0.45 ? (w < 1.4 ? 'cubes' : 'steel') : 'wardrobe';
+    return h < 1.1 && w > 1 ? 'slatted' : 'sideboard';
+  }
+  if (cat === 'plant') return h > 1 ? 'tall' : 'broadleaf';
   return stylesFor(cat)[0][0];
 }
 
+/** Colours a new piece starts with. For real models, a null colour means "as the model comes". */
 export function defaultColors(cat, style) {
+  const m = MODELS[`${cat}:${style}`];
+  if (m) {
+    const c = baseColors(cat, m.fallback);
+    for (const role of Object.keys(m.tint || {})) c[role] = null;
+    return c;
+  }
+  return baseColors(cat, style);
+}
+
+/** Colour for the little dot next to a piece in lists. */
+export function itemSwatch(it) {
+  const m = modelFor(it);
+  if (m && !(m.tint?.main && it.colors.main)) return m.swatch;
+  return it.colors.main;
+}
+
+function baseColors(cat, style) {
   const c = { main: '#b9b1a4', accent: '#c96f4a', wood: '#5e3e28' };
   if (cat === 'chair' && style === 'armchair') Object.assign(c, { main: '#3f5a63', accent: '#3f5a63', wood: '#9a6b43' });
   if (cat === 'chair' && style === 'dining') Object.assign(c, { main: '#5e3e28', accent: '#c49a5a' });
@@ -325,6 +357,8 @@ function generic(g, w, h, d, c, cat) {
 
 /** Build a THREE.Group for a design item. */
 export function buildFurniture(it) {
+  const m = modelFor(it);
+  if (m) return buildModel(it, m);
   const g = new THREE.Group();
   const [w, h, d] = it.size;
   const c = it.colors;
@@ -344,8 +378,42 @@ export function buildFurniture(it) {
   return g;
 }
 
+/**
+ * A real model. If the file is still loading, the group shows the matching simple
+ * shape and swaps in the model when it arrives (the group itself stays the same,
+ * so its position, turn and click target are kept).
+ */
+function buildModel(it, m) {
+  const rec = modelReady(m);
+  if (rec) {
+    const g = new THREE.Group();
+    g.add(modelInstance(m, rec, it.size, it.colors));
+    return g;
+  }
+  const colors = { ...baseColors(it.category, m.fallback) };
+  for (const [k, v] of Object.entries(it.colors || {})) if (v) colors[k] = v;
+  const g = buildFurniture({ ...it, style: m.fallback, colors });
+  g.userData.loading = true;
+  loadModel(m).then((r) => {
+    if (!g.parent) return; // removed or rebuilt meanwhile
+    for (const c of [...g.children]) {
+      c.traverse((o) => { if (o.geometry && !o.geometry.userData.cached) o.geometry.dispose(); o.material?.dispose?.(); });
+      g.remove(c);
+    }
+    g.add(modelInstance(m, r, it.size, it.colors));
+    g.traverse((o) => (o.userData.pick = g.userData.pick));
+    delete g.userData.loading;
+  }, (err) => console.warn(`Could not load model ${m.file}`, err));
+  return g;
+}
+
+/** Load the files for these items ahead of time (e.g. before rendering thumbnails). */
+export function preloadModels(items) {
+  return Promise.allSettled(items.map(modelFor).filter(Boolean).map(loadModel));
+}
+
 /** Catalogue of things you can add. */
-export const LIBRARY = [
+const SIMPLE_LIBRARY = [
   { category: 'sofa', style: 'soft', size: [2.1, 0.82, 0.92] },
   { category: 'sofa', style: 'block', size: [2.2, 0.7, 0.98] },
   { category: 'chair', style: 'armchair', size: [0.82, 0.84, 0.84] },
@@ -365,6 +433,14 @@ export const LIBRARY = [
   { category: 'plant', style: 'leafy', size: [0.7, 1.5, 0.7] },
   { category: 'lamp', style: 'floor', size: [0.45, 1.6, 0.45] },
 ];
+const ORDER = ['sofa', 'chair', 'table', 'bed', 'storage', 'television', 'rug', 'plant', 'lamp'];
+export const LIBRARY = [
+  ...SIMPLE_LIBRARY,
+  ...Object.entries(MODELS).map(([key, m]) => {
+    const [category, style] = key.split(':');
+    return { category, style, size: [...m.size], real: true };
+  }),
+].sort((a, b) => ORDER.indexOf(a.category) - ORDER.indexOf(b.category) || (b.real ? 1 : 0) - (a.real ? 1 : 0));
 
 export function itemLabel(it) {
   const cat = CATEGORY_NAMES[it.category] || it.category;

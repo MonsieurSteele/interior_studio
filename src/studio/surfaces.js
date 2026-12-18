@@ -52,7 +52,7 @@ function wallWithHoles(s, holes) {
   let geo = new THREE.ExtrudeGeometry(shape, { depth: T, bevelEnabled: false });
   geo.translate(0, 0, -T / 2);
   if (!alongX) geo.rotateY(-Math.PI / 2);
-  geo = geo.toNonIndexed();
+  if (geo.index) geo = geo.toNonIndexed();
   geo.applyMatrix4(boxMatrix(s));
   return geo;
 }

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { surfaceGeometry, surfaceMaterial, windowFrame, wallNormal, boxMatrix, DEFAULTS } from './surfaces.js';
-import { buildFurniture, LIBRARY, stylesFor, colorRoles, defaultColors, itemLabel, CATEGORY_NAMES } from './furniture3d.js';
+import { buildFurniture, LIBRARY, stylesFor, colorRoles, defaultColors, itemLabel, itemSwatch, isModel, preloadModels, CATEGORY_NAMES } from './furniture3d.js';
 import { sampleDesign } from './sample.js';
 import { MATERIALS, textureThumb } from '../shared/textures.js';
 import { PAINTS, paintName } from '../shared/palette.js';
@@ -90,7 +90,7 @@ let bounds = { cx: 0, cz: 0, w: 5, d: 4, h: 2.6 };
 function disposeTree(o) {
   o.traverse((c) => {
     if (c.geometry && !c.geometry.userData.cached && !c.userData.keepGeo) c.geometry.dispose();
-    if (c.material) (Array.isArray(c.material) ? c.material : [c.material]).forEach((m) => m.dispose());
+    if (c.material) (Array.isArray(c.material) ? c.material : [c.material]).forEach((m) => { if (!m.userData.cached) m.dispose(); });
   });
 }
 
@@ -446,7 +446,7 @@ function renderRoom(b) {
     </div>
     ${wallsList.length ? `<div><h3>Paint every wall</h3><div class="dots">${quick.map((c) => `<button class="dot" type="button" data-allwalls="${c}" style="background:${c}" title="${esc(paintName(c))}" aria-label="${esc(paintName(c))}"></button>`).join('')}</div></div>` : ''}
     ${floors.length ? `<div><h3>Floor</h3><div class="grid">${MATERIALS.filter((m) => m.group === 'Floors').slice(0, 6).map((m) => `<button class="tile" type="button" data-allfloor="${m.id}"><img alt="" src="${matThumb(m.id)}">${m.name}</button>`).join('')}</div></div>` : ''}
-    <div><h3>Furniture</h3><div class="list">${D.items.map((it) => row(`item:${it.id}`, itemLabel(it), it.origin === 'scan' ? 'from scan' : 'added', `background:${it.colors.main}`)).join('') || '<p class="small">Nothing yet. Use Add furniture.</p>'}</div></div>
+    <div><h3>Furniture</h3><div class="list">${D.items.map((it) => row(`item:${it.id}`, itemLabel(it), it.origin === 'scan' ? 'from scan' : 'added', `background:${itemSwatch(it)}`)).join('') || '<p class="small">Nothing yet. Use Add furniture.</p>'}</div></div>
     <div><h3>Room</h3><div class="list">${[...floors, ...wallsList, ...others].map((s) => row(`surface:${s.id}`, s.name, finishLabel(s), finishSwatch(s))).join('')}</div></div>
     <p class="small">Working from a flat photo instead? Try the <a href="./photo.html">photo editor</a>.</p>`;
   b.querySelectorAll('[data-pick]').forEach((el) => (el.onclick = () => { const [type, id] = el.dataset.pick.split(':'); select({ type, id: +id }); }));
@@ -517,7 +517,9 @@ function renderItem(b, it) {
     : it.category === 'plant' ? ['#c96f4a', '#efe9df', '#33302d', '#6f8f86', '#d9c2a0']
     : ['refrigerator', 'stove', 'oven', 'dishwasher', 'washerDryer', 'sink', 'toilet', 'bathtub', 'fireplace'].includes(it.category) ? ['#e9eaea', '#c9cccf', '#2b2b2b', '#efe6d6', '#7d8471', '#2e4a6b']
     : FABRICS;
-  const dots = (role) => `<div><h3>${roles[role]}</h3><div class="dots">${palette(role).map((c) => `<button class="dot" type="button" data-role="${role}" data-c="${c}" aria-pressed="${it.colors[role] === c}" style="background:${c}" aria-label="${c}"></button>`).join('')}<input type="color" data-role="${role}" value="${it.colors[role] || '#888888'}" aria-label="Custom ${roles[role]} colour"></div></div>`;
+  const real = isModel(it);
+  const orig = (role) => real ? `<button class="dot orig" type="button" data-role="${role}" data-c="" aria-pressed="${!it.colors[role]}" title="As the model comes" aria-label="Original colour"></button>` : '';
+  const dots = (role) => `<div><h3>${roles[role]}</h3><div class="dots">${orig(role)}${palette(role).map((c) => `<button class="dot" type="button" data-role="${role}" data-c="${c}" aria-pressed="${it.colors[role] === c}" style="background:${c}" aria-label="${c}"></button>`).join('')}<input type="color" data-role="${role}" value="${it.colors[role] || '#888888'}" aria-label="Custom ${roles[role]} colour"></div></div>`;
   const cm = (v) => Math.round(v * 100);
   const field = (k, label, i, min, max) => `<div class="field">${label}<input type="range" id="${k}" min="${min}" max="${max}" value="${cm(it.size[i])}"><output>${cm(it.size[i])} cm</output></div>`;
   b.innerHTML = `${head(itemLabel(it), `<span class="tag ${it.origin === 'scan' ? 'scan' : ''}">${it.origin === 'scan' ? `Found in your scan · ${esc(CATEGORY_NAMES[it.category] || it.category)}` : 'Added'}</span>`)}
@@ -534,12 +536,15 @@ function renderItem(b, it) {
       </div>
     </div>
     <div class="row"><button class="btn" type="button" id="dup">Duplicate</button><button class="btn" type="button" id="del">Remove</button></div>
-    <p class="small">Drag it in the room to move it. ${it.origin === 'scan' ? 'The scan measured its size; styles are fitted to that size.' : ''}</p>`;
+    <p class="small">Drag it in the room to move it. ${it.origin === 'scan' ? 'The scan measured its size; styles are fitted to that size.' : ''}${real && !Object.keys(roles).length ? ' This is a real model, so its colours are fixed. Pick one of the simple styles to choose your own colours.' : ''}</p>`;
   bindClose();
   b.querySelectorAll('[data-style]').forEach((el) => (el.onclick = () => {
     pushHistory();
     const prev = defaultColors(it.category, it.style);
     it.style = el.dataset.style;
+    // pieces you added take the new style's natural size; scanned ones keep the measured size
+    const lib = LIBRARY.find((l) => l.category === it.category && l.style === it.style);
+    if (it.origin !== 'scan' && lib) it.size = [...lib.size];
     // keep colours the person chose, refresh the ones still on default
     const next = defaultColors(it.category, it.style);
     for (const k of Object.keys(next)) if (it.colors[k] === prev[k]) it.colors[k] = next[k];
@@ -589,7 +594,10 @@ function removeItem(it) {
 // library thumbnails, rendered once off screen
 let libThumbs = null;
 function libraryThumbs() {
-  if (libThumbs) return libThumbs;
+  libThumbs ||= preloadModels(LIBRARY).then(renderThumbs);
+  return libThumbs;
+}
+function renderThumbs() {
   const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: true });
   r.setSize(160, 160);
   r.toneMapping = THREE.NeutralToneMapping;
@@ -599,7 +607,7 @@ function libraryThumbs() {
   sc.add(new THREE.HemisphereLight('#ffffff', '#9a9083', 1.4));
   const dl = new THREE.DirectionalLight('#ffffff', 1.6); dl.position.set(2, 4, 3); sc.add(dl);
   const cam = new THREE.PerspectiveCamera(30, 1, 0.01, 50);
-  libThumbs = LIBRARY.map((l) => {
+  const urls = LIBRARY.map((l) => {
     const g = buildFurniture({ ...l, colors: defaultColors(l.category, l.style) });
     sc.add(g);
     const [w, h, d] = l.size;
@@ -612,13 +620,13 @@ function libraryThumbs() {
     return url;
   });
   r.dispose();
-  return libThumbs;
+  return urls;
 }
 
 function renderLibrary(b) {
-  const th = libraryThumbs();
-  b.innerHTML = `<p class="small">Click a piece to add it to the middle of the view, then drag it into place.</p>
-    <div class="grid">${LIBRARY.map((l, i) => `<button class="tile" type="button" data-lib="${i}"><img alt="" src="${th[i]}">${esc(itemLabel(l))}</button>`).join('')}</div>`;
+  b.innerHTML = `<p class="small">Click a piece to add it to the middle of the view, then drag it into place. Pieces marked <span class="tag">Real</span> are detailed 3D models.</p>
+    <div class="grid">${LIBRARY.map((l, i) => `<button class="tile" type="button" data-lib="${i}"><img alt="">${esc(itemLabel(l))}${l.real ? '<span class="tag">Real</span>' : ''}</button>`).join('')}</div>`;
+  libraryThumbs().then((th) => b.querySelectorAll('[data-lib] img').forEach((img, i) => { img.src = th[i]; }));
   b.querySelectorAll('[data-lib]').forEach((el) => (el.onclick = () => {
     const l = LIBRARY[+el.dataset.lib];
     pushHistory();

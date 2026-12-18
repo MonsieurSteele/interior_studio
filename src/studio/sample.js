@@ -24,12 +24,12 @@ export function sampleDesign() {
   const items = [
     item('rug', 'rug', [0, 0, 0.55], 0, [2.6, 0.01, 1.8], 'added'),
     item('sofa', 'soft', [0, 0, 1.55], Math.PI, [2.1, 0.82, 0.92]),
-    item('table', 'coffee', [0, 0, 0.45], 0, [1.1, 0.42, 0.6]),
-    item('chair', 'armchair', [-1.75, 0, 0.35], Math.PI / 2, [0.82, 0.84, 0.84]),
-    item('storage', 'sideboard', [0, 0, -1.86], 0, [1.25, 0.6, 0.42]),
-    item('television', 'tv', [0, 0.62, -1.95], 0, [1.1, 0.64, 0.06]),
-    item('storage', 'bookshelf', [-2.4, 0, 1.45], Math.PI / 2, [0.9, 1.9, 0.33]),
-    item('plant', 'leafy', [2.15, 0, -1.65], 0, [0.75, 1.55, 0.75], 'added'),
+    item('table', 'stone', [0, 0, 0.45], 0, [1.2, 0.39, 0.6]),
+    item('chair', 'lounge', [-1.75, 0, 0.35], Math.PI / 2, [0.82, 1.02, 0.95]),
+    item('storage', 'slatted', [0, 0, -1.86], 0, [1.8, 0.58, 0.45]),
+    item('television', 'tv', [0, 0.6, -1.95], 0, [1.1, 0.64, 0.06]),
+    item('storage', 'cubes', [-2.4, 0, 1.45], Math.PI / 2, [1.08, 1.56, 0.37]),
+    item('plant', 'tall', [2.15, 0, -1.65], 0, [0.62, 1.42, 0.66], 'added'),
     item('lamp', 'floor', [1.45, 0, 1.75], 0, [0.45, 1.6, 0.45], 'added'),
   ];
   surfaces.find((s) => s.name === 'Window wall').finish = { kind: 'paint', color: '#a7b39a' };
