@@ -46,13 +46,16 @@ export const MODELS = {
 export const modelFor = (it) => MODELS[`${it.category}:${it.style}`];
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+// A host that can't serve the files from models/ can pass their addresses at build time:
+// VITE_MODEL_URLS='{"sofa_02":"https://…"}' npm run build
+const MODEL_URLS = JSON.parse(import.meta.env.VITE_MODEL_URLS || '{}');
 const loads = new Map(); // file -> Promise<record>
 const ready = new Map(); // file -> record once loaded
 
 /** Start (or reuse) loading a model file. Resolves to { root, box } with the model turned to face +z. */
 export function loadModel(m) {
   if (!loads.has(m.file)) {
-    const url = `${import.meta.env.BASE_URL}models/${m.file}.glb`;
+    const url = MODEL_URLS[m.file] || `${import.meta.env.BASE_URL}models/${m.file}.glb`;
     loads.set(m.file, loader.loadAsync(url).then((gltf) => {
       const root = new THREE.Group();
       const scene = gltf.scene;
